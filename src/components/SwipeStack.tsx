@@ -51,7 +51,8 @@ export default function SwipeStack({ renderRoute }: { renderRoute: (path?: strin
     else stack.current = [loc.pathname];
   }, [loc, navType]);
 
-  const live = useRef<{ g: Gesture; side: "left" | "right"; x0: number; y0: number; locked: boolean; dx: number; t: number; v: number } | null>(null);
+  const lastSwipe = useRef(0);
+  const live = useRef<{ g: Gesture | null; side: "left" | "right" | null; x0: number; y0: number; locked: boolean; dx: number; t: number; v: number } | null>(null);
   const settling = useRef(false);
   const pathRef = useRef(loc.pathname);
   pathRef.current = loc.pathname;
@@ -104,8 +105,14 @@ export default function SwipeStack({ renderRoute }: { renderRoute: (path?: strin
     const onStart = (e: TouchEvent) => {
       if (settling.current || e.touches.length !== 1) return;
       const t = e.touches[0];
+      const el = e.target as Element;
+      // Anywhere on the tab bar: direction is decided once the finger starts moving.
+      if (el?.closest?.("[data-tabbar]") && TABS.includes(pathRef.current)) {
+        live.current = { g: null, side: null, x0: t.clientX, y0: t.clientY, locked: false, dx: 0, t: e.timeStamp, v: 0 };
+        return;
+      }
       const side = t.clientX <= EDGE ? "left" : t.clientX >= window.innerWidth - EDGE ? "right" : null;
-      if (!side || (e.target as Element)?.closest?.("[data-no-swipe], input, textarea, select")) return;
+      if (!side || el?.closest?.("[data-no-swipe], input, textarea, select")) return;
       const g = targetFor(side);
       if (!g) return;
       live.current = { g, side, x0: t.clientX, y0: t.clientY, locked: false, dx: 0, t: e.timeStamp, v: 0 };
@@ -123,9 +130,19 @@ export default function SwipeStack({ renderRoute }: { renderRoute: (path?: strin
           return;
         }
         if (Math.abs(rawDx) < 8) return;
+        if (!s.side) {
+          // Tab bar swipe: dragging right shows the previous tab, dragging left the next.
+          s.side = rawDx > 0 ? "left" : "right";
+          s.g = targetFor(s.side);
+          if (!s.g) {
+            live.current = null;
+            return;
+          }
+        }
         s.locked = true;
         setGesture(s.g); // mounts the page underneath
       }
+      if (!s.g || !s.side) return;
       if (e.cancelable) e.preventDefault();
       // Only allow movement in the swipe's direction, with a little resistance past the start.
       const dir = s.side === "left" ? 1 : -1;
@@ -138,22 +155,32 @@ export default function SwipeStack({ renderRoute }: { renderRoute: (path?: strin
       paint(s.g.kind, dx, false);
     };
 
+    // A swipe that starts on a tab shouldn't also tap it.
+    const onClick = (e: MouseEvent) => {
+      if (Date.now() - lastSwipe.current < 500) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    };
+
     const onEnd = () => {
       const s = live.current;
       live.current = null;
-      if (!s?.locked) return;
+      if (!s?.locked || !s.g || !s.side) return;
+      lastSwipe.current = Date.now();
+      const g = s.g;
       const W = window.innerWidth;
       const dir = s.side === "left" ? 1 : -1;
       const travel = s.dx * dir;
       const vel = s.v * dir;
       const commit = (travel > W * 0.4 && vel > -0.3) || (vel > 0.45 && travel > 24);
       settling.current = true;
-      paint(s.g.kind, commit ? W * dir : 0, true);
+      paint(g.kind, commit ? W * dir : 0, true);
       window.setTimeout(() => {
         settling.current = false;
         if (commit) {
           navigator.vibrate?.(8);
-          s.g.go();
+          g.go();
         } else {
           const f = frontRef.current;
           if (f) {
@@ -170,7 +197,9 @@ export default function SwipeStack({ renderRoute }: { renderRoute: (path?: strin
     window.addEventListener("touchmove", onMove, { passive: false });
     window.addEventListener("touchend", onEnd);
     window.addEventListener("touchcancel", onEnd);
+    window.addEventListener("click", onClick, true);
     return () => {
+      window.removeEventListener("click", onClick, true);
       window.removeEventListener("touchstart", onStart);
       window.removeEventListener("touchmove", onMove);
       window.removeEventListener("touchend", onEnd);

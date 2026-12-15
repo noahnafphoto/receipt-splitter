@@ -46,15 +46,18 @@ export async function testApiKey(apiKey: string): Promise<void> {
   const res = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: API_HEADERS(apiKey),
-    body: JSON.stringify({ model: CLAUDE_MODEL, max_tokens: 1, messages: [{ role: "user", content: "hi" }] }),
+    body: JSON.stringify({ model: CLAUDE_MODEL, max_tokens: 64, messages: [{ role: "user", content: "hi" }] }),
   });
   if (!res.ok) throw await apiError(res);
 }
 
-const SYSTEM_PROMPT = `You read photos of restaurant and shop receipts from any country and record them with the record_receipt tool.
+const SYSTEM_PROMPT = `You read photos of restaurant and shop receipts from any country. Always answer by calling the record_receipt tool exactly once, with no other reply, even if the photo is blurry or partly cut off.
 
 Rules:
 - Extract only purchased items. Skip payment lines, change given, card numbers, points, loyalty info, and subtotal lines.
+- Lines with no price under an item (e.g. "Warmed", "No ice", 大盛り with no price) are modifiers of that item, not separate items. A modifier with its own price is its own line item.
+- Surcharges and fees added on top of the subtotal (e.g. "2% EMP RET FEE", kitchen appreciation fee, service fee, 深夜料金) go in serviceCharge, summed if there are several.
+- If the total is partly unreadable, work it out from subtotal + fees + tax + tip − discount.
 - Report numbers in major units as printed (¥1,280 → 1280, $12.50 → 12.5).
 - Infer the ISO 4217 currency from symbols, language and context (¥ or 円 → JPY, ₩ → KRW, NT$ → TWD).
 - Japanese receipts: 内税 / 税込 means tax-inclusive (taxMode "inclusive"). 外税 / 税抜 means tax-exclusive ("exclusive"). Items may carry 8% (軽減税率, often marked ※ or ＊) and 10% rates. Report the total tax across all rates in taxAmount, including when it is already inside the prices.
@@ -68,9 +71,11 @@ Rules:
 
 const TOOL = {
   name: "record_receipt",
-  description: "Record the structured contents of a receipt.",
+  description: "Record the structured contents of a receipt. Call this once for every receipt photo.",
+  strict: true,
   input_schema: {
     type: "object",
+    additionalProperties: false,
     properties: {
       merchantName: { type: "string" },
       date: { type: ["string", "null"], description: "YYYY-MM-DD, or null if not shown" },
@@ -80,6 +85,7 @@ const TOOL = {
         type: "array",
         items: {
           type: "object",
+          additionalProperties: false,
           properties: {
             originalName: { type: "string" },
             translatedName: { type: ["string", "null"] },
@@ -170,10 +176,12 @@ export async function parseReceiptImage(
     headers: API_HEADERS(apiKey),
     body: JSON.stringify({
       model: CLAUDE_MODEL,
-      max_tokens: 4096,
+      // Newer models think before answering by default, so leave room for that plus the receipt.
+      max_tokens: 16000,
       system: SYSTEM_PROMPT,
       tools: [TOOL],
-      tool_choice: { type: "tool", name: "record_receipt" },
+      // Sonnet 5.5 and newer reject a forced tool_choice, so use auto. The strict tool and prompt make it call the tool.
+      tool_choice: { type: "auto" },
       messages: [
         {
           role: "user",
@@ -190,9 +198,27 @@ export async function parseReceiptImage(
   const inputTokens = num(data.usage?.input_tokens);
   const outputTokens = num(data.usage?.output_tokens);
   const usage = { inputTokens, outputTokens, costUsd: usageCost(inputTokens, outputTokens) };
-  const block = (data.content ?? []).find((c: { type: string }) => c.type === "tool_use");
-  if (!block?.input) throw new Error("Couldn't read this receipt. Try a clearer photo or enter it by hand.");
-  return { parsed: normalizeParsed(block.input as RawParsed, fallbackCurrency), usage };
+  const raw = extractReceipt(data.content ?? []);
+  if (!raw) throw new Error("Couldn't read this receipt. Try a clearer photo or enter it by hand.");
+  return { parsed: normalizeParsed(raw, fallbackCurrency), usage };
+}
+
+type Block = { type: string; name?: string; input?: unknown; text?: string };
+
+/** Find the receipt in a response: the tool call, or JSON in the text if the model answered in words. */
+export function extractReceipt(content: Block[]): RawParsed | null {
+  const call = content.find((c) => c.type === "tool_use" && c.name === "record_receipt") ?? content.find((c) => c.type === "tool_use");
+  if (call?.input && typeof call.input === "object") return call.input as RawParsed;
+  const text = content.filter((c) => c.type === "text").map((c) => c.text ?? "").join("\n");
+  const start = text.indexOf("{");
+  const end = text.lastIndexOf("}");
+  if (start === -1 || end <= start) return null;
+  try {
+    const j = JSON.parse(text.slice(start, end + 1));
+    return j && Array.isArray(j.items) ? (j as RawParsed) : null;
+  } catch {
+    return null;
+  }
 }
 
 function blobToBase64(b: Blob): Promise<string> {

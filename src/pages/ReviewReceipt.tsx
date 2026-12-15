@@ -140,8 +140,10 @@ export default function ReviewReceipt({ data }: { data: TripData }) {
           <div key={it.id} className="card space-y-2 p-3">
             <div className="flex gap-2">
               <div className="flex-1 space-y-1">
-                <input aria-label="Item name" className="input py-2 font-medium" placeholder="Item" value={it.originalName} onChange={(e) => setItem(it.id, { originalName: e.target.value })} />
-                <input aria-label="English name" className="input py-1.5 text-sm" placeholder="English name (optional)" value={it.translatedName ?? ""} onChange={(e) => setItem(it.id, { translatedName: e.target.value || undefined })} />
+                <input aria-label="Item name" className="input h-11 font-medium" placeholder="Item" value={it.originalName} onChange={(e) => setItem(it.id, { originalName: e.target.value })} />
+                {(it.translatedName !== undefined || /[^\x00-\x7F]/.test(it.originalName)) && (
+                  <input aria-label="English name" className="input h-10 text-sm" placeholder="English name (optional)" value={it.translatedName ?? ""} onChange={(e) => setItem(it.id, { translatedName: e.target.value })} />
+                )}
               </div>
               <button aria-label="Delete item" className="self-start rounded-lg p-2 text-stone-400 hover:text-rose-600" onClick={() => set({ items: r.items.filter((i) => i.id !== it.id) })}>
                 ✕
@@ -152,7 +154,7 @@ export default function ReviewReceipt({ data }: { data: TripData }) {
               <input
                 id={`q-${it.id}`}
                 inputMode="numeric"
-                className="input w-16 py-2 text-center"
+                className="input h-11 w-16 text-center"
                 value={it.quantity}
                 onChange={(e) => {
                   const q = Math.max(1, parseInt(e.target.value) || 1);
@@ -162,7 +164,7 @@ export default function ReviewReceipt({ data }: { data: TripData }) {
               <span className="flex-1" />
               <MoneyInput
                 ariaLabel="Line total"
-                className="w-32 py-2"
+                className="h-11 w-32"
                 value={it.lineTotal}
                 currency={cur}
                 onChange={(v) => setItem(it.id, { lineTotal: v, unitPrice: Math.round(v / (it.quantity || 1)) })}
@@ -199,7 +201,7 @@ export default function ReviewReceipt({ data }: { data: TripData }) {
                 : "No tax on this receipt."}
           </p>
         </div>
-        {r.taxMode !== "none" && <Row label={r.taxMode === "inclusive" ? "Tax (for reference)" : "Tax"} value={r.taxAmount} cur={cur} onChange={(v) => set({ taxAmount: v })} />}
+        {r.taxMode !== "none" && <Row label={r.taxMode === "inclusive" ? "Tax included" : "Tax"} value={r.taxAmount} cur={cur} onChange={(v) => set({ taxAmount: v })} />}
         {r.taxMode === "exclusive" && r.taxAmount > 0 && (
           <Segmented value={r.splitMode.tax} options={splitOpts} onChange={(v) => set({ splitMode: { ...r.splitMode, tax: v } })} />
         )}
@@ -243,8 +245,8 @@ export default function ReviewReceipt({ data }: { data: TripData }) {
 function Row({ label, value, cur, onChange, bold }: { label: string; value: number; cur: string; onChange: (v: number) => void; bold?: boolean }) {
   return (
     <div className="flex items-center gap-3">
-      <span className={`flex-1 ${bold ? "font-bold" : "text-sm"}`}>{label}</span>
-      <MoneyInput ariaLabel={label} className="w-36 py-2" value={value} currency={cur} onChange={onChange} />
+      <span className={`min-w-0 flex-1 ${bold ? "font-bold" : "text-[15px]"}`}>{label}</span>
+      <MoneyInput ariaLabel={label} className="h-11 w-32 shrink-0" value={value} currency={cur} onChange={onChange} />
     </div>
   );
 }

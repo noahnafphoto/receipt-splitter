@@ -33,3 +33,26 @@ describe("normalizeParsed", () => {
     expect(p.discount).toBe(200);
   });
 });
+
+describe("extractReceipt", () => {
+  it("uses the tool call when there is one, skipping thinking blocks", async () => {
+    const { extractReceipt } = await import("./parser");
+    const r = extractReceipt([
+      { type: "thinking" },
+      { type: "text", text: "Here it is." },
+      { type: "tool_use", name: "record_receipt", input: { merchantName: "Starbucks", items: [] } },
+    ]);
+    expect(r?.merchantName).toBe("Starbucks");
+  });
+
+  it("falls back to JSON in the text", async () => {
+    const { extractReceipt } = await import("./parser");
+    const r = extractReceipt([{ type: "text", text: 'Sure:\n```json\n{"merchantName":"Cafe","items":[{"originalName":"Latte","lineTotal":5}]}\n```' }]);
+    expect(r?.items?.[0].originalName).toBe("Latte");
+  });
+
+  it("returns null when there is nothing usable", async () => {
+    const { extractReceipt } = await import("./parser");
+    expect(extractReceipt([{ type: "text", text: "I can't read this photo." }])).toBeNull();
+  });
+});

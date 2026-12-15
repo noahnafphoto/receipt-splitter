@@ -7,7 +7,7 @@ export function Page({ title, back, action, children }: { title: string; back?: 
   const nav = useNavigate();
   return (
     <div className="mx-auto flex min-h-full w-full min-w-0 max-w-lg flex-col">
-      <header className="safe-top sticky top-0 z-20 bg-stone-50/90 backdrop-blur dark:bg-stone-950/90">
+      <header className="safe-top sticky top-0 z-20 border-b border-stone-200/70 bg-stone-50 dark:border-stone-800/70 dark:bg-stone-950">
         <div className="flex h-14 items-center gap-2 px-3">
           {back && (
             <button
@@ -18,11 +18,11 @@ export function Page({ title, back, action, children }: { title: string; back?: 
               ‹
             </button>
           )}
-          <h1 className="flex-1 truncate text-lg font-bold">{title}</h1>
+          <h1 className={`flex-1 truncate text-lg font-bold ${back ? "" : "pl-1"}`}>{title}</h1>
           {action}
         </div>
       </header>
-      <main className="flex-1 space-y-4 px-4 pb-28 pt-1">{children}</main>
+      <main className="flex-1 space-y-4 px-4 pb-28 pt-4">{children}</main>
     </div>
   );
 }

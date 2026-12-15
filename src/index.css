@@ -6,73 +6,98 @@
   --color-brand-soft: #ccfbf1;
 }
 
-html,
-body,
-#root {
-  height: 100%;
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    @apply bg-stone-50 text-stone-900 antialiased dark:bg-stone-950 dark:text-stone-100;
+    font-family: ui-sans-serif, system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif;
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior-y: none;
+  }
+
+  /* iOS gives date inputs and selects their own sizes and styles. Make them match text fields. */
+  input[type="date"] {
+    -webkit-appearance: none;
+    appearance: none;
+    min-width: 0;
+    display: block;
+    text-align: left;
+  }
+  input[type="date"]::-webkit-date-and-time-value {
+    text-align: left;
+  }
+  select {
+    -webkit-appearance: none;
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%2378716c' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.85rem center;
+    padding-right: 2.25rem !important;
+  }
 }
 
-body {
-  @apply bg-stone-50 text-stone-900 antialiased dark:bg-stone-950 dark:text-stone-100;
-  font-family: ui-sans-serif, system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif;
-  -webkit-tap-highlight-color: transparent;
-  overscroll-behavior-y: none;
-}
+/* In a layer, so utilities like w-32 or py-2 on an element override these defaults. */
+@layer components {
+  .card {
+    @apply rounded-2xl bg-white p-4 shadow-sm ring-1 ring-stone-200 dark:bg-stone-900 dark:shadow-none dark:ring-stone-800;
+  }
 
-.card {
-  @apply rounded-2xl bg-white p-4 shadow-sm ring-1 ring-stone-200 dark:bg-stone-900 dark:ring-stone-800;
-}
+  .input {
+    @apply block h-12 w-full min-w-0 rounded-xl border border-stone-300 bg-white px-3.5 text-base outline-none focus:border-brand focus:ring-2 focus:ring-brand/30 dark:border-stone-700 dark:bg-stone-950;
+  }
 
-.input {
-  @apply w-full rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-base outline-none focus:border-brand focus:ring-2 focus:ring-brand/30 dark:border-stone-700 dark:bg-stone-900;
-}
+  .label {
+    @apply mb-1.5 block text-xs font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400;
+  }
 
-.label {
-  @apply mb-1 block text-xs font-medium uppercase tracking-wide text-stone-500 dark:text-stone-400;
+  .btn-primary {
+    @apply btn bg-brand text-white hover:bg-brand-dark;
+  }
+
+  .btn-secondary {
+    @apply btn bg-stone-200 text-stone-900 hover:bg-stone-300 dark:bg-stone-800 dark:text-stone-100 dark:hover:bg-stone-700;
+  }
+
+  .btn-ghost {
+    @apply btn bg-transparent px-3 text-brand hover:bg-brand/10 dark:text-teal-400;
+  }
+
+  .btn-danger {
+    @apply btn bg-transparent text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950;
+  }
+
+  .safe-bottom {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  .safe-top {
+    padding-top: env(safe-area-inset-top);
+  }
+
+  /* Each page is a frame (moved during swipes) holding its own scroll area.
+     While a frame is transformed, fixed bars inside it pin to the frame, which doesn't scroll. */
+  .screen-frame {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    @apply bg-stone-50 dark:bg-stone-950;
+  }
+
+  .screen-scroll {
+    position: absolute;
+    inset: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
 }
 
 @utility btn {
-  @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-3 text-base font-semibold transition active:scale-[0.98] disabled:opacity-50;
-}
-
-.btn-primary {
-  @apply btn bg-brand text-white hover:bg-brand-dark;
-}
-
-.btn-secondary {
-  @apply btn bg-stone-200 text-stone-900 hover:bg-stone-300 dark:bg-stone-800 dark:text-stone-100 dark:hover:bg-stone-700;
-}
-
-.btn-ghost {
-  @apply btn bg-transparent px-3 text-brand hover:bg-brand/10 dark:text-teal-400;
-}
-
-.btn-danger {
-  @apply btn bg-transparent text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950;
-}
-
-.safe-bottom {
-  padding-bottom: env(safe-area-inset-bottom);
-}
-
-.safe-top {
-  padding-top: env(safe-area-inset-top);
-}
-
-/* Each page is a frame (moved during swipes) holding its own scroll area.
-   While a frame is transformed, fixed bars inside it pin to the frame, which doesn't scroll. */
-.screen-frame {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  @apply bg-stone-50 dark:bg-stone-950;
-}
-
-.screen-scroll {
-  position: absolute;
-  inset: 0;
-  overflow-x: hidden;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  -webkit-overflow-scrolling: touch;
+  @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-3 text-base font-semibold transition select-none active:scale-[0.98] disabled:opacity-50;
 }

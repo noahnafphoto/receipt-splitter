@@ -38,9 +38,11 @@ export async function updateSettings(patch: Partial<Settings>) {
 
 const COLORS = ["#0f766e", "#c2410c", "#7c3aed", "#be123c", "#1d4ed8", "#a16207", "#15803d", "#db2777", "#0369a1", "#4d7c0f"];
 
+/** Pick the colour used least in this trip, so avatars stay easy to tell apart. */
 export async function nextColor(tripId: string) {
-  const count = await db.members.where("tripId").equals(tripId).count();
-  return COLORS[count % COLORS.length];
+  const used = (await db.members.where("tripId").equals(tripId).toArray()).map((m) => m.color);
+  const counts = COLORS.map((c) => used.filter((u) => u === c).length);
+  return COLORS[counts.indexOf(Math.min(...counts))];
 }
 
 export async function createTrip(name: string, homeCurrency: string) {
@@ -51,9 +53,12 @@ export async function createTrip(name: string, homeCurrency: string) {
 }
 
 export async function addMember(tripId: string, name: string, isPayer: boolean) {
-  const m: Member = { id: uid(), tripId, name: name.trim(), isPayer, color: await nextColor(tripId), createdAt: Date.now() };
-  await db.members.add(m);
-  return m;
+  // In one transaction so two quick adds can't both pick the same colour.
+  return db.transaction("rw", db.members, async () => {
+    const m: Member = { id: uid(), tripId, name: name.trim(), isPayer, color: await nextColor(tripId), createdAt: Date.now() };
+    await db.members.add(m);
+    return m;
+  });
 }
 
 export async function memberInUse(memberId: string) {
