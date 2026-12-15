@@ -52,9 +52,18 @@ export async function parseDraft(receiptId: string) {
   const settings = await getSettings();
   if (!settings.anthropicApiKey) throw new Error("Add your Anthropic API key in Settings to scan receipts.");
   if (!navigator.onLine) throw new Error("You're offline. The photo is saved, so tap Read receipt again once you're back online.");
-  const parsed = await parseReceiptImage(r.imageBlob, settings.anthropicApiKey, r.currency);
+  const { parsed, usage } = await parseReceiptImage(r.imageBlob, settings.anthropicApiKey, r.currency);
   const updated = applyParsed(r, parsed);
   await db.receipts.put(updated);
-  await updateSettings({ lastCurrency: updated.currency });
+  const u = settings.usage ?? { scans: 0, inputTokens: 0, outputTokens: 0, costUsd: 0 };
+  await updateSettings({
+    lastCurrency: updated.currency,
+    usage: {
+      scans: u.scans + 1,
+      inputTokens: u.inputTokens + usage.inputTokens,
+      outputTokens: u.outputTokens + usage.outputTokens,
+      costUsd: u.costUsd + usage.costUsd,
+    },
+  });
   return updated;
 }

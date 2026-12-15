@@ -85,7 +85,7 @@ export default function AssignItems({ data }: { data: TripData }) {
           </button>
         }
       >
-        <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
+        <div data-no-swipe className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
           {people.length === 0 && <p className="text-sm text-stone-500">Nobody assigned yet.</p>}
           {people.map((mid) => (
             <div key={mid} className="flex shrink-0 items-center gap-2 rounded-full bg-white py-1 pl-1 pr-3 text-sm ring-1 ring-stone-200 dark:bg-stone-900 dark:ring-stone-800">
@@ -177,7 +177,7 @@ export default function AssignItems({ data }: { data: TripData }) {
       </Page>
 
       <div className="safe-bottom fixed inset-x-0 bottom-0 z-30 border-t border-stone-200 bg-white/95 backdrop-blur dark:border-stone-800 dark:bg-stone-900/95">
-        <div className="mx-auto flex max-w-lg gap-2 overflow-x-auto px-3 py-3">
+        <div data-no-swipe className="mx-auto flex max-w-lg gap-2 overflow-x-auto px-3 py-3">
           {members.map((m) => {
             const on = selectedItem
               ? r.items.find((i) => i.id === selectedItem)?.assignedTo.some((a) => a.memberId === m.id)

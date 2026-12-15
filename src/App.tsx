@@ -11,6 +11,7 @@ import Summary from "./pages/Summary";
 import PayerDetail from "./pages/PayerDetail";
 import SettleUp from "./pages/SettleUp";
 import SettingsPage from "./pages/Settings";
+import EdgeSwipe from "./components/EdgeSwipe";
 
 export default function App() {
   const data = useTripData();
@@ -45,6 +46,7 @@ export default function App() {
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
       {!hideNav && <BottomNav />}
+      <EdgeSwipe />
     </>
   );
 }

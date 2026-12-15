@@ -5,7 +5,12 @@ import { Page, Segmented } from "../components/ui";
 import { db, exportTrip, importTrip, updateSettings } from "../lib/db";
 import type { TripData } from "../lib/hooks";
 import { COMMON_CURRENCIES } from "../lib/money";
-import { CLAUDE_MODEL } from "../lib/parser";
+import { CLAUDE_MODEL, testApiKey } from "../lib/parser";
+import UsageSection from "../components/UsageSection";
+
+function maskKey(k: string) {
+  return k.length > 14 ? `${k.slice(0, 7)}…${k.slice(-4)}` : "•••";
+}
 import type { SplitMode } from "../lib/types";
 
 export default function SettingsPage({ data }: { data: TripData }) {
@@ -18,9 +23,24 @@ export default function SettingsPage({ data }: { data: TripData }) {
 
   const foreign = trip ? [...new Set(receipts.map((r) => r.currency))].filter((c) => c !== trip.homeCurrency) : [];
 
+  const [test, setTest] = useState<{ state: "idle" | "testing" | "ok" | "error"; message?: string }>({ state: "idle" });
+
   async function saveKey() {
     await updateSettings({ anthropicApiKey: key.trim() || undefined });
-    setMsg("API key saved on this device.");
+    setMsg(key.trim() ? "API key saved on this device." : "API key removed.");
+  }
+
+  async function runTest() {
+    setTest({ state: "testing" });
+    try {
+      if (!navigator.onLine) throw new Error("You're offline. Connect to the internet to test the key.");
+      await testApiKey(key.trim());
+      setTest({ state: "ok" });
+      if (key.trim() !== settings.anthropicApiKey) await updateSettings({ anthropicApiKey: key.trim() });
+    } catch (e) {
+      const m = (e as Error).message;
+      setTest({ state: "error", message: m === "Failed to fetch" ? "Couldn't reach Anthropic. Check your connection." : m });
+    }
   }
 
   async function doExport(images: boolean) {
@@ -63,9 +83,15 @@ export default function SettingsPage({ data }: { data: TripData }) {
 
       <section className="card space-y-3">
         <h2 className="font-bold">Receipt scanning</h2>
+        {settings.anthropicApiKey ? (
+          <p className="rounded-xl bg-emerald-50 px-3 py-2 text-sm text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200">
+            ✓ Key saved: <span className="font-mono">{maskKey(settings.anthropicApiKey)}</span>
+          </p>
+        ) : (
+          <p className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">No API key saved yet.</p>
+        )}
         <p className="text-sm text-stone-500">
-          Receipts are read by Claude ({CLAUDE_MODEL}). Paste an Anthropic API key from console.anthropic.com. The key is stored only on this device and is sent only to
-          Anthropic. Each scan costs about a cent.
+          Receipts are read by Claude ({CLAUDE_MODEL}). The key is stored only on this device and is sent only to Anthropic.
         </p>
         <div className="flex gap-2">
           <input
@@ -74,12 +100,27 @@ export default function SettingsPage({ data }: { data: TripData }) {
             placeholder="sk-ant-..."
             autoComplete="off"
             value={key}
-            onChange={(e) => setKey(e.target.value)}
+            onChange={(e) => {
+              setKey(e.target.value);
+              setTest({ state: "idle" });
+            }}
           />
           <button className="btn-secondary px-3 text-sm" onClick={() => setShowKey(!showKey)}>{showKey ? "Hide" : "Show"}</button>
         </div>
-        <button className="btn-primary w-full py-2.5" onClick={saveKey}>Save key</button>
+        <div className="grid grid-cols-2 gap-2">
+          <button className="btn-primary py-2.5" onClick={saveKey} disabled={key.trim() === (settings.anthropicApiKey ?? "")}>
+            Save key
+          </button>
+          <button className="btn-secondary py-2.5" onClick={runTest} disabled={!key.trim() || test.state === "testing"}>
+            {test.state === "testing" ? "Testing…" : "Test key"}
+          </button>
+        </div>
+        {test.state === "ok" && <p className="text-sm font-medium text-emerald-700 dark:text-emerald-400">✓ The key works. You're ready to scan.</p>}
+        {test.state === "error" && <p className="text-sm text-rose-600">{test.message}</p>}
       </section>
+
+      <UsageSection />
+
 
       <section className="card space-y-3">
         <h2 className="font-bold">Splitting</h2>

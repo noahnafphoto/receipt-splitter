@@ -5,6 +5,52 @@ import { uid } from "./db";
 /** Change this to switch models. Any vision-capable Claude model works. */
 export const CLAUDE_MODEL = "claude-sonnet-5-5";
 
+/** USD per million tokens for CLAUDE_MODEL. Update if you change the model or prices change. */
+export const PRICE_PER_MTOK = { input: 2, output: 10 };
+
+export const BILLING_URL = "https://platform.claude.com/settings/billing";
+
+export interface ScanUsage {
+  inputTokens: number;
+  outputTokens: number;
+  costUsd: number;
+}
+
+export function usageCost(inputTokens: number, outputTokens: number) {
+  return (inputTokens * PRICE_PER_MTOK.input + outputTokens * PRICE_PER_MTOK.output) / 1_000_000;
+}
+
+const API_HEADERS = (apiKey: string) => ({
+  "content-type": "application/json",
+  "x-api-key": apiKey,
+  "anthropic-version": "2023-06-01",
+  "anthropic-dangerous-direct-browser-access": "true",
+});
+
+async function apiError(res: Response) {
+  let detail = "";
+  try {
+    const j = await res.json();
+    detail = j?.error?.message ?? "";
+  } catch {
+    /* ignore */
+  }
+  if (res.status === 401) return new Error("The API key was rejected. Check that it was copied in full.");
+  if (res.status === 400 && /credit balance/i.test(detail)) return new Error("Your Anthropic credit balance is too low. Add credits on the billing page.");
+  if (res.status === 429) return new Error("Too many requests right now. Wait a moment and try again.");
+  return new Error(`Request failed (${res.status}). ${detail}`.trim());
+}
+
+/** Makes the smallest possible request to check that a key works. Costs a tiny fraction of a cent. */
+export async function testApiKey(apiKey: string): Promise<void> {
+  const res = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: API_HEADERS(apiKey),
+    body: JSON.stringify({ model: CLAUDE_MODEL, max_tokens: 1, messages: [{ role: "user", content: "hi" }] }),
+  });
+  if (!res.ok) throw await apiError(res);
+}
+
 const SYSTEM_PROMPT = `You read photos of restaurant and shop receipts from any country and record them with the record_receipt tool.
 
 Rules:
@@ -113,16 +159,15 @@ export function normalizeParsed(raw: RawParsed, fallbackCurrency: string): Parse
   };
 }
 
-export async function parseReceiptImage(image: Blob, apiKey: string, fallbackCurrency: string): Promise<ParsedReceipt> {
+export async function parseReceiptImage(
+  image: Blob,
+  apiKey: string,
+  fallbackCurrency: string,
+): Promise<{ parsed: ParsedReceipt; usage: ScanUsage }> {
   const base64 = await blobToBase64(image);
   const res = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
-    headers: {
-      "content-type": "application/json",
-      "x-api-key": apiKey,
-      "anthropic-version": "2023-06-01",
-      "anthropic-dangerous-direct-browser-access": "true",
-    },
+    headers: API_HEADERS(apiKey),
     body: JSON.stringify({
       model: CLAUDE_MODEL,
       max_tokens: 4096,
@@ -140,21 +185,14 @@ export async function parseReceiptImage(image: Blob, apiKey: string, fallbackCur
       ],
     }),
   });
-  if (!res.ok) {
-    let detail = "";
-    try {
-      const j = await res.json();
-      detail = j?.error?.message ?? "";
-    } catch {
-      /* ignore */
-    }
-    if (res.status === 401) throw new Error("The API key was rejected. Check it in Settings.");
-    throw new Error(`Scan failed (${res.status}). ${detail}`.trim());
-  }
+  if (!res.ok) throw await apiError(res);
   const data = await res.json();
+  const inputTokens = num(data.usage?.input_tokens);
+  const outputTokens = num(data.usage?.output_tokens);
+  const usage = { inputTokens, outputTokens, costUsd: usageCost(inputTokens, outputTokens) };
   const block = (data.content ?? []).find((c: { type: string }) => c.type === "tool_use");
   if (!block?.input) throw new Error("Couldn't read this receipt. Try a clearer photo or enter it by hand.");
-  return normalizeParsed(block.input as RawParsed, fallbackCurrency);
+  return { parsed: normalizeParsed(block.input as RawParsed, fallbackCurrency), usage };
 }
 
 function blobToBase64(b: Blob): Promise<string> {

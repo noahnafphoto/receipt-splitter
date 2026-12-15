@@ -64,4 +64,14 @@ export interface Settings {
   activeTripId?: string;
   lastPayerId?: string;
   lastCurrency?: string;
+  usage?: ApiUsage;
+  /** Balance the person typed in from the Anthropic billing page, with spend at that moment. */
+  balance?: { amountUsd: number; setAt: number; costAtSet: number };
+}
+
+export interface ApiUsage {
+  scans: number;
+  inputTokens: number;
+  outputTokens: number;
+  costUsd: number;
 }
