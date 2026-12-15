@@ -58,3 +58,21 @@ body {
 .safe-top {
   padding-top: env(safe-area-inset-top);
 }
+
+/* Each page is a frame (moved during swipes) holding its own scroll area.
+   While a frame is transformed, fixed bars inside it pin to the frame, which doesn't scroll. */
+.screen-frame {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  @apply bg-stone-50 dark:bg-stone-950;
+}
+
+.screen-scroll {
+  position: absolute;
+  inset: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}

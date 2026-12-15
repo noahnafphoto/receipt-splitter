@@ -11,7 +11,7 @@ import Summary from "./pages/Summary";
 import PayerDetail from "./pages/PayerDetail";
 import SettleUp from "./pages/SettleUp";
 import SettingsPage from "./pages/Settings";
-import EdgeSwipe from "./components/EdgeSwipe";
+import SwipeStack from "./components/SwipeStack";
 
 export default function App() {
   const data = useTripData();
@@ -30,23 +30,26 @@ export default function App() {
 
   const hideNav = /^\/(scan|receipt\/[^/]+\/(edit|assign))/.test(loc.pathname);
 
+  const renderRoute = (path?: string) => (
+    <Routes location={path}>
+      <Route path="/" element={<Home data={data} />} />
+      <Route path="/people" element={<People data={data} />} />
+      <Route path="/scan" element={<Scan data={data} />} />
+      <Route path="/receipt/:id" element={<ReceiptDetail data={data} />} />
+      <Route path="/receipt/:id/edit" element={<ReviewReceipt data={data} />} />
+      <Route path="/receipt/:id/assign" element={<AssignItems data={data} />} />
+      <Route path="/summary" element={<Summary data={data} />} />
+      <Route path="/summary/:payerId" element={<PayerDetail data={data} />} />
+      <Route path="/settle" element={<SettleUp data={data} />} />
+      <Route path="/settings" element={<SettingsPage data={data} />} />
+      <Route path="*" element={path ? null : <Navigate to="/" replace />} />
+    </Routes>
+  );
+
   return (
     <>
-      <Routes>
-        <Route path="/" element={<Home data={data} />} />
-        <Route path="/people" element={<People data={data} />} />
-        <Route path="/scan" element={<Scan data={data} />} />
-        <Route path="/receipt/:id" element={<ReceiptDetail data={data} />} />
-        <Route path="/receipt/:id/edit" element={<ReviewReceipt data={data} />} />
-        <Route path="/receipt/:id/assign" element={<AssignItems data={data} />} />
-        <Route path="/summary" element={<Summary data={data} />} />
-        <Route path="/summary/:payerId" element={<PayerDetail data={data} />} />
-        <Route path="/settle" element={<SettleUp data={data} />} />
-        <Route path="/settings" element={<SettingsPage data={data} />} />
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
+      <SwipeStack renderRoute={renderRoute} />
       {!hideNav && <BottomNav />}
-      <EdgeSwipe />
     </>
   );
 }
